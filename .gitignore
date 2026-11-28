@@ -1,0 +1,23 @@
+# build outputs
+android-sdk/
+android-app/out/
+out-test/
+*.apk
+*.aab
+
+# node
+node_modules/
+npm-debug.log*
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+local.properties
+captures/
+
+# signing / test outputs
+*.keystore
+*.jks
+android-app/out-wavetest/
