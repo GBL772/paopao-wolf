@@ -100,11 +100,6 @@ javac -encoding UTF-8 -d out-test test/android/os/SystemClock.java src/com/paopa
 java -cp out-test EngineTest
 ```
 
-真机：
-
-- 已在 Android 手机上安装、连接、跑过基础流程（v1.1）
-- v1.2 的「模式、三次确认、超时进度条、图标」需要你在真机上再回归一遍
-- 未在平板、模拟器、其它品牌 ROM 上系统测试
 
 ## 已知限制
 
