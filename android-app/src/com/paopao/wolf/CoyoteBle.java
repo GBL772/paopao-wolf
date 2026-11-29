@@ -345,9 +345,9 @@ public class CoyoteBle {
 
     public void setStrength(int v) {
         v = Math.max(0, Math.min(200, v));
-        if (v == strA) return;
+        if (v == strA && v == strB) return;
         strA = v;
-        if (v == 0) strB = 0;
+        strB = v;   // A/B 同步输出
         pendingMode = (pendingMode & 3) | 12;
         if (connected && !loopRunning) startLoop();
     }
@@ -456,15 +456,18 @@ public class CoyoteBle {
             for (int i = 0; i < 4; i++) {
                 int[] f = waveFrames[waveCursor % waveFrames.length];
                 waveCursor++;
-                p[4 + i] = (byte) Math.max(10, Math.min(240, f[0]));
-                p[8 + i] = (byte) Math.max(0, Math.min(100, f[1]));
+                int freq = Math.max(10, Math.min(240, f[0]));
+                int intensity = Math.max(0, Math.min(100, f[1]));
+                p[4 + i] = (byte) freq;
+                p[8 + i] = (byte) intensity;
+                p[12 + i] = (byte) freq;   // B 通道跟随 A
+                p[16 + i] = (byte) intensity;
             }
         } else {
-            for (int i = 0; i < 4; i++) { p[4 + i] = 0; p[8 + i] = 0; }
+            for (int i = 0; i < 4; i++) { p[4 + i] = 0; p[8 + i] = 0; p[12 + i] = 0; p[16 + i] = 0; }
             p[11] = 101;
+            p[19] = 101;
         }
-        for (int i = 0; i < 4; i++) { p[12 + i] = 0; p[16 + i] = 0; }
-        p[19] = 101;
         return p;
     }
 
