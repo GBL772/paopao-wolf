@@ -212,15 +212,6 @@ public class Engine {
             return;
         }
 
-        if (!judging) {
-            if (timedOut) return;
-            if (t < warmupEndsAt) return;
-            finalizeWarmup();
-            judging = true;
-            cue("warmupDone", null);
-            return;
-        }
-
         if (penaltyActive) {
             if (t >= penaltyUntil) {
                 penaltyActive = false;
@@ -229,6 +220,15 @@ public class Engine {
                 sync();
                 if (hellEnd) finish("停止惩罚结束");
             }
+            return;
+        }
+
+        if (!judging) {
+            if (timedOut) return;
+            if (t < warmupEndsAt) return;
+            finalizeWarmup();
+            judging = true;
+            cue("warmupDone", null);
             return;
         }
         if (timedOut) {

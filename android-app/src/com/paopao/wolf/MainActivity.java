@@ -1286,14 +1286,14 @@ public class MainActivity extends Activity {
         if ("hold".equals(screen)) {
             holdHint.setText("起步后的前 " + sessionStartup + " 秒会自动完成走动和加速校准");
         } else if ("run".equals(screen)) {
-            phaseText.setText(s.phase);
+            phaseText.setText(s.state);
             modeText.setText(s.random ? "随机模式" : "GPS + 步频");
             if (s.timedOut) {
                 stateText.setText(s.judgeMode == 1 ? "超时判定" : "记录中");
                 stateText.setTextColor(MUTED);
                 outText.setText(s.random ? "输出 —" : "输出 " + s.output);
             } else {
-                stateText.setText(s.state);
+                stateText.setText(s.phase);
                 stateText.setTextColor("减速".equals(s.state) ? SILVER : "停止".equals(s.state) ? GOLD : TEXT);
                 outText.setText(s.random ? "输出 —" : "输出 " + s.output);
             }
