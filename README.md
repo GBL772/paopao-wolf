@@ -44,7 +44,13 @@ DG-LAB Coyote 3.0 的跑步疲劳控制器：**原生 Android**。
 
 ## 界面
 
-手机实拍截图待补（旧设计截图已移除）。
+| 控制 | 起跑 |
+|---|---|
+| ![控制页](docs/screenshots/control.jpg) | ![起跑页](docs/screenshots/hold.jpg) |
+
+| 运行 | 结算 |
+|---|---|
+| ![运行页](docs/screenshots/running.jpg) | ![结算页](docs/screenshots/summary.jpg) |
 
 ## 仓库结构
 
