@@ -212,6 +212,19 @@ public class Engine {
             return;
         }
 
+        // 到点判定放在惩罚/确认之前：三次确认或惩罚期间训练时长照样会到点
+        if (!timedOut && t >= runEndsAt) {
+            timedOut = true;
+            if (cfg.judgeMode == 1) {
+                log("计时结束，严格模式：继续判定", "ok");
+            } else {
+                judging = false;
+                state = State.RUN;
+                log("计时结束，继续记录；点结束结算", "ok");
+            }
+            sync();
+        }
+
         if (penaltyActive) {
             if (t >= penaltyUntil) {
                 penaltyActive = false;
