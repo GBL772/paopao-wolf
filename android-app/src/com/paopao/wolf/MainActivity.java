@@ -117,6 +117,8 @@ public class MainActivity extends Activity {
     private TextView holdHint;
 
     private TextView phaseText, modeText, countText, stateText, outText, speedText, cadenceText;
+    private Button endBtn;
+    private TextView runHint;
     private ProgressBar progressBar;
 
     private TextView doneDist, doneSpeed, doneCad, doneDecel, doneStop, doneReason;
@@ -662,13 +664,13 @@ public class MainActivity extends Activity {
         runView.addView(stats);
 
         runView.addView(new Space(this), new LinearLayout.LayoutParams(1, 0, 1f));
-        Button endBtn = secondaryBtn("结束", 44, 0);
+        endBtn = secondaryBtn("结束", 44, 0);
         LinearLayout.LayoutParams endLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
         endLp.gravity = Gravity.CENTER_HORIZONTAL;
         endBtn.setLayoutParams(endLp);
         runView.addView(endBtn);
-        TextView runHint = tv("长按屏幕 2 秒也可以结束", 12, MUTED, false);
+        runHint = tv("长按屏幕 2 秒也可以结束", 12, MUTED, false);
         runHint.setGravity(Gravity.CENTER);
         runHint.setPadding(0, dp(10), 0, 0);
         runView.addView(runHint);
@@ -1035,6 +1037,8 @@ public class MainActivity extends Activity {
 
     private void startEndAttempt() {
         if (!"run".equals(currentScreen) || endFlowActive || svc == null) return;
+        RunService.Snapshot s = svc.snapshot();
+        if (!(s.timedOut || "正式跑步".equals(s.phase))) return;
         endFlowActive = true;
         endAttempts++;
         svc.markEndAttempt();
@@ -1307,6 +1311,9 @@ public class MainActivity extends Activity {
             }
             speedText.setText(Double.isNaN(s.speed) ? "—" : String.format(Locale.US, "%.2f", s.speed));
             cadenceText.setText(Double.isNaN(s.cadence) ? "—" : String.format(Locale.US, "%.0f", s.cadence));
+            boolean canEnd = s.timedOut || "正式跑步".equals(s.phase);
+            endBtn.setVisibility(canEnd ? View.VISIBLE : View.GONE);
+            runHint.setVisibility(canEnd ? View.VISIBLE : View.GONE);
             // 跑步中不显示进度；超时后每分钟一条记满的进度
             progressBar.setVisibility(s.timedOut ? View.VISIBLE : View.INVISIBLE);
             progressBar.setProgress(s.timedOut
