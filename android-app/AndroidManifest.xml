@@ -26,6 +26,8 @@
 
     <application
         android:label="跑跑小狼"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
 

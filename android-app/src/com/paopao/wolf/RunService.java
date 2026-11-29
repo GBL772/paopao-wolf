@@ -41,6 +41,7 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
     public static final String E_WAVE_A = "waveA", E_WAVE_B = "waveB";
     public static final String E_RANDOM = "random", E_RLOW = "randLow", E_RHIGH = "randHigh",
             E_RATIO = "decelRatio";
+    public static final String E_JUDGE = "judgeMode", E_PEN = "penaltyMode";
 
     private static final String CH = "paopao_run";
     private static final int NID = 7;
@@ -53,6 +54,9 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
         public double speed = Double.NaN, cadence = Double.NaN, speedTh, cadenceTh;
         public double distance, avgSpeed = Double.NaN, avgCad = Double.NaN;
         public boolean timedOut;
+        public int endAttempts, stopLevel, decelLevel, judgeMode, penaltyMode;
+        public long penaltyLeftMs;
+        public long overtimeMs;
         public java.util.List<Engine.TrackPoint> track;
         public String logText = "";
     }
@@ -153,7 +157,8 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
         String title, text;
         if (running) {
             long left = engine.remainingMs();
-            String out = engine.timedOut ? "输出 0"
+            boolean strictOver = engine.timedOut && engine.config() != null && engine.config().judgeMode == 1;
+            String out = engine.timedOut && !strictOver ? "输出 0"
                     : (engine.randomMode ? "输出 —" : "输出 " + engine.lastOutput());
             title = (engine.phase == Engine.Phase.HOLD ? "等待起跑 · " : "跑步中 · ")
                     + engine.phaseName() + " · " + out;
@@ -179,7 +184,7 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
                 .setOnlyAlertOnce(true)
                 .setContentIntent(pi)
                 .setFullScreenIntent(pi, true)
-                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "结束", spi)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "结束", pi)
                 .build();
     }
 
@@ -240,6 +245,9 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
         c.randLow = it.getIntExtra(E_RLOW, 10);
         c.randHigh = it.getIntExtra(E_RHIGH, 40);
         c.decelRatio = it.getIntExtra(E_RATIO, 50);
+        c.judgeMode = "strict".equals(it.getStringExtra(E_JUDGE)) ? 1 : 0;
+        String pen = it.getStringExtra(E_PEN);
+        c.penaltyMode = "on".equals(pen) ? 1 : "hell".equals(pen) ? 2 : 0;
         engine.setConfig(c);
         waveA = Wave.byIndex(it.getIntExtra(E_WAVE_A, 7));
         waveB = Wave.byIndex(it.getIntExtra(E_WAVE_B, 2));
@@ -261,6 +269,8 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
                 c.random ? "随机" + c.randLow + "-" + c.randHigh + " 减速" + c.decelRatio + "%"
                         : "固定",
                 c.A, c.B, c.max), "ok");
+        log("模式：判定=" + (c.judgeMode == 1 ? "严格" : "一般")
+                + "，结束惩罚=" + (c.penaltyMode == 2 ? "地狱" : c.penaltyMode == 1 ? "开启" : "关闭"), "ok");
         log("波形：停止=" + waveA.name + "，减速=" + waveB.name, "ok");
         if (ble.isConnected()) {
             ble.setLimits(c.max, c.max);
@@ -294,6 +304,11 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
     }
 
     public void stopSession() { endSession("手动结束"); }
+
+    public void markEndAttempt() { if (engine != null) engine.markEndAttempt(); }
+    public void applyPenalty(int level, long ms, boolean stopKind) { if (engine != null) engine.applyPenalty(level, ms, stopKind); }
+    public void clearPenalty() { if (engine != null) engine.clearPenalty(); }
+    public void finishNow(String reason) { endSession(reason); }
 
     @Override public void onHold() {
         log("静止校准完成，等待起跑", "ok");
@@ -407,7 +422,7 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
             return;
         }
         if (level <= 0) { ble.setStrength(0); return; }
-        Wave w = engine.state == Engine.State.STOP ? waveA : waveB;
+        Wave w = (engine.state == Engine.State.STOP || engine.penaltyIsStop()) ? waveA : waveB;
         ble.setWave(w.frames);
         ble.setStrength(level);
     }
@@ -501,6 +516,13 @@ public class RunService extends Service implements Engine.Listener, CoyoteBle.Li
         s.random = engine.randomMode;
         s.judging = engine.judging;
         s.timedOut = engine.timedOut;
+        s.endAttempts = engine.endAttempts;
+        s.stopLevel = engine.stopLevel();
+        s.decelLevel = engine.decelLevel();
+        s.judgeMode = engine.config() != null ? engine.config().judgeMode : 0;
+        s.penaltyMode = engine.config() != null ? engine.config().penaltyMode : 0;
+        s.overtimeMs = engine.overtimeMs();
+        s.penaltyLeftMs = engine.penaltyLeftMs();
         s.distance = engine.distanceMeters;
         s.avgSpeed = engine.avgSpeed();
         s.avgCad = engine.avgCad();

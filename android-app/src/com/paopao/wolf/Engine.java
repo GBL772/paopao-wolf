@@ -39,6 +39,7 @@ public class Engine {
         public double speedTh = 0.85, cadenceTh = 0.90, fatigue = 0.015;
         public boolean random = false;
         public int randLow = 10, randHigh = 40, decelRatio = 50;
+        public int judgeMode = 0, penaltyMode = 0;
     }
 
     private static final int PEAK_WINDOW = 2000;
@@ -83,6 +84,12 @@ public class Engine {
 
     private int curStop = 0, curDecel = 0;
 
+    public int endAttempts = 0;
+    private int penaltyLevel = 0;
+    private long penaltyUntil = 0;
+    private boolean penaltyActive = false;
+    private boolean penaltyStop = false;
+
     private final List<TrackPoint> track = new ArrayList<>();
     public double distanceMeters = 0;
     public boolean timedOut = false;
@@ -104,7 +111,7 @@ public class Engine {
             case READY: return "就位";
             case REST: return "静止校准";
             case HOLD: return "等待起跑";
-            case RUN: return timedOut ? "记录中" : (judging ? "正式跑步" : "起步校准");
+            case RUN: return timedOut ? (cfg != null && cfg.judgeMode == 1 ? "超时判定" : "记录中") : (judging ? "正式跑步" : "起步校准");
             case DONE: return "结束";
             default: return "待机";
         }
@@ -152,6 +159,7 @@ public class Engine {
         state = State.RUN; blind = false; hardFault = false; treadmill = false;
         judging = false; warmupEndsAt = 0; runEndsAt = 0; runStartAt = 0;
         curStop = 0; curDecel = 0;
+        endAttempts = 0; penaltyActive = false; penaltyLevel = 0;
         timedOut = false; distanceMeters = 0; track.clear();
         lastTrackLat = Double.NaN; lastTrackLon = Double.NaN; lastTrackAt = 0;
         stopSince = decelSince = moveSince = recoverSince = 0;
@@ -181,6 +189,7 @@ public class Engine {
         stopSince = decelSince = moveSince = recoverSince = 0;
         halfSaid = lastSaid = false;
         curStop = 0; curDecel = 0;
+        endAttempts = 0; penaltyActive = false; penaltyLevel = 0;
         timedOut = false; distanceMeters = 0; track.clear();
         lastTrackLat = Double.NaN; lastTrackLon = Double.NaN; lastTrackAt = 0;
         rampSamples.clear();
@@ -211,13 +220,26 @@ public class Engine {
             return;
         }
 
-        if (timedOut) return;
+        if (penaltyActive) {
+            if (t >= penaltyUntil) { penaltyActive = false; sync(); }
+            return;
+        }
+        if (timedOut) {
+            if (cfg.judgeMode != 1) return;
+            judge(t);
+            if (!Double.isNaN(smooth)) { speedSum += smooth; speedN++; }
+            if (!Double.isNaN(cadence) && t - cadenceAt < 3000) { cadSum += cadence; cadN++; }
+            return;
+        }
         if (t >= runEndsAt) {
-            // 倒计时只结束“强度判定”，不提醒、不结算，继续记录轨迹
             timedOut = true;
-            judging = false;
-            state = State.RUN;
-            log("计时结束，继续记录；点结束结算", "ok");
+            if (cfg.judgeMode == 1) {
+                log("计时结束，严格模式：继续判定", "ok");
+            } else {
+                judging = false;
+                state = State.RUN;
+                log("计时结束，继续记录；点结束结算", "ok");
+            }
             sync();
             return;
         }
@@ -251,6 +273,8 @@ public class Engine {
     public void finish(String reason) {
         if (phase == Phase.DONE || phase == Phase.IDLE) return;
         phase = Phase.DONE;
+        penaltyActive = false;
+        endAttempts = 0;
         sync();
         listener.onFinish(reason);
     }
@@ -279,11 +303,57 @@ public class Engine {
     }
 
     private int desiredLevel() {
-        if (phase != Phase.RUN || !judging || cfg == null) return 0;
-        if (timedOut || hardFault || blind) return 0;
+        if (penaltyActive) return penaltyLevel;
+        if (phase != Phase.RUN || cfg == null) return 0;
+        if (hardFault || blind) return 0;
+        if (!judging) return 0;
+        if (timedOut && cfg.judgeMode != 1) return 0;
         if (state == State.STOP) return cfg.random ? curStop : cfg.A;
         if (state == State.DECEL) return cfg.random ? curDecel : cfg.B;
         return 0;
+    }
+
+    /* ------------------------- 结束/惩罚 ------------------------- */
+
+    public void markEndAttempt() { endAttempts++; }
+    public int stopLevel() { return cfg == null ? 0 : (cfg.random ? curStop : cfg.A); }
+    public int decelLevel() { return cfg == null ? 0 : (cfg.random ? curDecel : cfg.B); }
+    public long overtimeMs() { return timedOut && runEndsAt > 0 ? Math.max(0, now() - runEndsAt) : 0; }
+    public long penaltyLeftMs() { return penaltyActive ? Math.max(0, penaltyUntil - now()) : 0; }
+    public int penaltyLevel() { return penaltyLevel; }
+    public boolean isPenaltyActive() { return penaltyActive; }
+    public boolean penaltyIsStop() { return penaltyStop; }
+
+    public void applyPenalty(int level, long ms, boolean stopKind) {
+        if (cfg == null) return;
+        penaltyLevel = Math.max(0, Math.min(cfg.max, level));
+        penaltyUntil = now() + Math.max(0, ms);
+        penaltyActive = ms > 0;
+        penaltyStop = stopKind;
+        sync();
+    }
+
+    public void clearPenalty() {
+        if (!penaltyActive) return;
+        penaltyActive = false;
+        sync();
+    }
+
+    /** 地狱模式：训练结束后停下，按超出分钟赌博 */
+    private void startHellPenalty() {
+        if (!timedOut || cfg == null || cfg.penaltyMode != 2) return;
+        long ot = now() - runEndsAt;
+        if (ot < 60000 || endAttempts <= 0) return;
+        int mins = (int) (ot / 60000);
+        if (mins % 3 == 0 && mins % 2 == 1) return;
+        int stop = cfg.random ? curStop : cfg.A;
+        long secs = Math.max(1, Math.round((ot / 60000.0) * endAttempts * stop));
+        penaltyLevel = stop;
+        penaltyUntil = now() + secs * 1000L;
+        penaltyActive = true;
+        penaltyStop = true;
+        log("地狱 · 超出 " + mins + " 分钟，停止惩罚 " + secs + " 秒", "out");
+        sync();
     }
 
     private int pickStop() {
@@ -313,6 +383,7 @@ public class Engine {
                 log("状态 → 停止，输出停止强度=" + cfg.A, "out");
             }
             cue("stopvib", null);
+            startHellPenalty();
         } else if (next == State.DECEL) {
             decelCount++;
             if (cfg.random) {

@@ -43,6 +43,14 @@
 
 ---
 
-## 4. 字体 / 图标
+## 4. 字体
 
-- 设计稿使用系统字体栈；App 使用 Android 系统图标；不包含需要单独授权的字体或图标。
+- 设计稿与 App 使用系统字体栈，不包含需要单独授权的字体。
+
+## 5. 图标
+
+应用图标中的跑步小人姿态参考 Material Icons 的 `directions_run`：
+
+- © Google, Material Design Icons
+- Apache License 2.0：https://www.apache.org/licenses/LICENSE-2.0
+- 来源：https://github.com/google/material-design-icons

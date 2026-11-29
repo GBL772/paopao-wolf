@@ -17,8 +17,11 @@ echo "== d8"
 java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --min-api 26 --lib "$AJ" \
   --output out/dex $(find out/classes -name '*.class')
 
+echo "== aapt2 compile"
+"$BT/aapt2.exe" compile --dir res -o out/res.zip
+
 echo "== aapt2 link"
-"$BT/aapt2.exe" link -o out/unsigned.apk -I "$AJ" --manifest AndroidManifest.xml \
+"$BT/aapt2.exe" link -o out/unsigned.apk -I "$AJ" --manifest AndroidManifest.xml out/res.zip \
   --min-sdk-version 26 --target-sdk-version 33 --version-code 1 --version-name 1.1
 
 echo "== add classes.dex"

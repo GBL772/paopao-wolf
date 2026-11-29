@@ -75,8 +75,17 @@ public class MainActivity extends Activity {
     private String currentScreen = "";
     private int aValue = 20, bValue = 10;
     private String mode = "fixed";
+    private String judgeMode = "normal", penaltyMode = "off";
     private int sessionStartup = 20;
     private Runnable endTimer;
+
+    private TextView judgeNormal, judgeStrict, penOff, penOn, penHell, modeHint;
+    private TextView runNext;
+    private FrameLayout endOverlay;
+    private TextView endStep, endTitle, endBody, endCount, endCancel, endOk;
+    private int endAttempts = 0, endStage = 0;
+    private boolean endFlowActive = false;
+    private Runnable endCountdown;
 
     private ScrollView prepScroll;
     private LinearLayout holdView, runView, doneView;
@@ -110,7 +119,7 @@ public class MainActivity extends Activity {
     private TextView phaseText, modeText, countText, stateText, outText, speedText, cadenceText;
     private ProgressBar progressBar;
 
-    private TextView doneDur, doneDist, doneSpeed, doneCad, doneDecel, doneStop, doneReason;
+    private TextView doneDist, doneSpeed, doneCad, doneDecel, doneStop, doneReason;
     private RouteView routeView;
     private TextView btnPlay;
     private AlertDialog scanDialog;
@@ -368,6 +377,42 @@ public class MainActivity extends Activity {
         topMargin.topMargin = dp(22);
         prep.addView(deviceCard);
 
+        // 模式卡
+        LinearLayout modeCard = card();
+        modeCard.addView(tv("模式", 12, MUTED, false));
+
+        LinearLayout judgeRow = hrow();
+        judgeRow.setPadding(0, dp(10), 0, 0);
+        TextView judgeLabel = tv("判定", 13, MUTED, false);
+        judgeRow.addView(judgeLabel, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout judgeSeg = segBox();
+        judgeNormal = segBtn("一般");
+        judgeStrict = segBtn("严格");
+        judgeSeg.addView(judgeNormal, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        judgeSeg.addView(judgeStrict, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        judgeRow.addView(judgeSeg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        modeCard.addView(judgeRow);
+
+        LinearLayout penRow = hrow();
+        penRow.setPadding(0, dp(8), 0, 0);
+        TextView penLabel = tv("结束惩罚", 13, MUTED, false);
+        penRow.addView(penLabel, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout penSeg = segBox();
+        penOff = segBtn("关闭");
+        penOn = segBtn("开启");
+        penHell = segBtn("地狱");
+        penSeg.addView(penOff, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        penSeg.addView(penOn, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        penSeg.addView(penHell, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        penRow.addView(penSeg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        modeCard.addView(penRow);
+
+        modeHint = tv("", 12, MUTED, false);
+        modeHint.setPadding(0, dp(10), 0, 0);
+        modeHint.setLineSpacing(dp(2), 1f);
+        modeCard.addView(modeHint);
+        prep.addView(modeCard);
+
         // 强度卡
         LinearLayout strengthCard = card();
         LinearLayout strengthHead = hrow();
@@ -468,6 +513,10 @@ public class MainActivity extends Activity {
         settingsContent.setPadding(dp(16), 0, dp(16), dp(16));
         settingsContent.addView(divider());
 
+        addGroupTitle(settingsContent, "训练");
+        etRun = numInput("5", 48);
+        settingsContent.addView(fieldRow("总训练时长", etRun, "分"));
+
         addGroupTitle(settingsContent, "流程");
         LinearLayout flow1 = hrow();
         etReady = numInput("8", 48);
@@ -480,10 +529,7 @@ public class MainActivity extends Activity {
         LinearLayout flow2 = hrow();
         flow2.setPadding(0, dp(10), 0, 0);
         etStartup = numInput("20", 48);
-        etRun = numInput("5", 48);
         flow2.addView(fieldRow("起步校准", etStartup, "秒"),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        flow2.addView(fieldRow("跑步", etRun, "分"),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         settingsContent.addView(flow2);
 
@@ -558,7 +604,7 @@ public class MainActivity extends Activity {
         holdView = new LinearLayout(this);
         holdView.setOrientation(LinearLayout.VERTICAL);
         holdView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        holdView.setBackgroundColor(BG);
+        holdView.setBackground(new GridDrawable(this));
         holdView.setPadding(dp(24), dp(54), dp(24), dp(34));
         holdView.setVisibility(View.GONE);
         holdView.addView(tv("静止校准完成", 12, MUTED, false));
@@ -575,7 +621,7 @@ public class MainActivity extends Activity {
         // run
         runView = new LinearLayout(this);
         runView.setOrientation(LinearLayout.VERTICAL);
-        runView.setBackgroundColor(BG);
+        runView.setBackground(new GridDrawable(this));
         runView.setPadding(dp(24), dp(54), dp(24), dp(34));
         runView.setVisibility(View.GONE);
         LinearLayout runHead = hrow();
@@ -588,6 +634,7 @@ public class MainActivity extends Activity {
         countText.setGravity(Gravity.CENTER);
         countText.setFontFeatureSettings("tnum");
         countText.setPadding(0, dp(24), 0, 0);
+        countText.setVisibility(View.GONE);
         runView.addView(countText);
         stateText = tv("跑步中", 22, TEXT, true);
         stateText.setGravity(Gravity.CENTER);
@@ -597,6 +644,10 @@ public class MainActivity extends Activity {
         outText.setGravity(Gravity.CENTER);
         outText.setPadding(0, dp(6), 0, 0);
         runView.addView(outText);
+        runNext = tv("", 13, GOLD, false);
+        runNext.setGravity(Gravity.CENTER);
+        runNext.setPadding(0, dp(10), 0, 0);
+        runView.addView(runNext);
 
         LinearLayout stats = hrow();
         stats.setPadding(0, dp(36), 0, 0);
@@ -633,7 +684,7 @@ public class MainActivity extends Activity {
         // done / 结算
         doneView = new LinearLayout(this);
         doneView.setOrientation(LinearLayout.VERTICAL);
-        doneView.setBackgroundColor(BG);
+        doneView.setBackground(new GridDrawable(this));
         doneView.setPadding(dp(24), dp(48), dp(24), dp(24));
         doneView.setVisibility(View.GONE);
         doneView.addView(tv("本次结束", 12, MUTED, false));
@@ -679,13 +730,12 @@ public class MainActivity extends Activity {
 
         LinearLayout statsCard = card();
         LinearLayout stats1 = hrow();
-        doneDur = doneStat(stats1, "时长", "0:00");
         doneDist = doneStat(stats1, "距离", "0.00 km");
         doneSpeed = doneStat(stats1, "均速", "—");
+        doneCad = doneStat(stats1, "均步频", "—");
         statsCard.addView(stats1);
         LinearLayout stats2 = hrow();
         stats2.setPadding(0, dp(10), 0, 0);
-        doneCad = doneStat(stats2, "均步频", "—");
         doneDecel = doneStat(stats2, "减速", "0");
         doneStop = doneStat(stats2, "停止", "0");
         statsCard.addView(stats2);
@@ -718,6 +768,49 @@ public class MainActivity extends Activity {
         root.addView(doneView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // 结束确认弹层
+        endOverlay = new FrameLayout(this);
+        endOverlay.setBackgroundColor(0xB8000000);
+        endOverlay.setVisibility(View.GONE);
+        endOverlay.setClickable(true);
+        LinearLayout endCard = new LinearLayout(this);
+        endCard.setOrientation(LinearLayout.VERTICAL);
+        endCard.setPadding(dp(20), dp(20), dp(20), dp(18));
+        endCard.setBackground(round(SURFACE, LINE2, 14));
+        FrameLayout.LayoutParams endCardLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        endCardLp.gravity = Gravity.CENTER;
+        endCardLp.leftMargin = dp(24);
+        endCardLp.rightMargin = dp(24);
+        endStep = tv("结束确认 1/3", 12, GOLD, false);
+        endCard.addView(endStep);
+        endTitle = tv("提前结束规则", 20, TEXT, true);
+        endTitle.setPadding(0, dp(6), 0, 0);
+        endCard.addView(endTitle);
+        endBody = tv("", 13, MUTED, false);
+        endBody.setPadding(0, dp(10), 0, 0);
+        endBody.setLineSpacing(dp(3), 1f);
+        endCard.addView(endBody);
+        endCount = tv("5", 56, TEXT, true);
+        endCount.setGravity(Gravity.CENTER);
+        endCount.setPadding(0, dp(14), 0, dp(14));
+        endCard.addView(endCount);
+        LinearLayout endActions = hrow();
+        endCancel = secondaryBtn("继续跑", 44, 0);
+        endOk = primaryBtn("确认", 44);
+        endCancel.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
+        LinearLayout.LayoutParams okLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        okLp.leftMargin = dp(10);
+        endOk.setLayoutParams(okLp);
+        endActions.addView(endCancel);
+        endActions.addView(endOk);
+        endCard.addView(endActions);
+        endOverlay.addView(endCard, endCardLp);
+        root.addView(endOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        endOk.setOnClickListener(v -> confirmEnd());
+        endCancel.setOnClickListener(v -> cancelEndFlow());
+
         setContentView(root);
 
         connectBtn.setOnClickListener(v -> {
@@ -735,7 +828,7 @@ public class MainActivity extends Activity {
             doStart();
         });
         go.setOnClickListener(v -> { if (svc != null) svc.beginRun(); });
-        endBtn.setOnClickListener(v -> { if (svc != null) svc.stopSession(); });
+        endBtn.setOnClickListener(v -> startEndAttempt());
         again.setOnClickListener(v -> {
             stopPlayback();
             if (svc != null) svc.resetToIdle();
@@ -758,12 +851,17 @@ public class MainActivity extends Activity {
         battery.setOnClickListener(v -> openBattery());
         segFixed.setOnClickListener(v -> applyMode("fixed"));
         segRandom.setOnClickListener(v -> applyMode("random"));
+        judgeNormal.setOnClickListener(v -> applyJudgeMode("normal"));
+        judgeStrict.setOnClickListener(v -> applyJudgeMode("strict"));
+        penOff.setOnClickListener(v -> applyPenaltyMode("off"));
+        penOn.setOnClickListener(v -> applyPenaltyMode("on"));
+        penHell.setOnClickListener(v -> applyPenaltyMode("hell"));
         capInput.setOnFocusChangeListener((v, has) -> { if (!has) updateCap(); });
 
         runView.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                endTimer = () -> { if (svc != null) svc.stopSession(); };
-                h.postDelayed(endTimer, 1500);
+                endTimer = () -> startEndAttempt();
+                h.postDelayed(endTimer, 2000);
             } else if (e.getActionMasked() == MotionEvent.ACTION_UP
                     || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
                 if (endTimer != null) { h.removeCallbacks(endTimer); endTimer = null; }
@@ -772,6 +870,8 @@ public class MainActivity extends Activity {
         });
 
         applyMode("fixed");
+        applyJudgeMode("normal");
+        applyPenaltyMode("off");
     }
 
     private TextView segBtn(String text) {
@@ -890,6 +990,187 @@ public class MainActivity extends Activity {
         randomBlock.setVisibility(random ? View.VISIBLE : View.GONE);
     }
 
+    private LinearLayout segBox() {
+        LinearLayout seg = new LinearLayout(this);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setBackground(round(SURFACE2, LINE, 8));
+        seg.setPadding(dp(2), dp(2), dp(2), dp(2));
+        return seg;
+    }
+
+    private void applyJudgeMode(String m) {
+        judgeMode = m;
+        boolean strict = "strict".equals(m);
+        judgeNormal.setBackground(strict ? null : round(SURFACE, LINE, 6));
+        judgeStrict.setBackground(strict ? round(SURFACE, LINE, 6) : null);
+        judgeNormal.setTextColor(strict ? MUTED : GOLD);
+        judgeStrict.setTextColor(strict ? GOLD : MUTED);
+        updateModeHint();
+    }
+
+    private void applyPenaltyMode(String m) {
+        penaltyMode = m;
+        penOff.setBackground("off".equals(m) ? round(SURFACE, LINE, 6) : null);
+        penOn.setBackground("on".equals(m) ? round(SURFACE, LINE, 6) : null);
+        penHell.setBackground("hell".equals(m) ? round(SURFACE, LINE, 6) : null);
+        penOff.setTextColor("off".equals(m) ? GOLD : MUTED);
+        penOn.setTextColor("on".equals(m) ? GOLD : MUTED);
+        penHell.setTextColor("hell".equals(m) ? GOLD : MUTED);
+        updateModeHint();
+    }
+
+    private void updateModeHint() {
+        String j = "strict".equals(judgeMode)
+                ? "严格：训练时长结束后依旧判定停下和掉速。"
+                : "一般：训练时长结束后不再判定停下和掉速。";
+        String p = "hell".equals(penaltyMode)
+                ? "地狱：结束后前 60 秒、或超出分钟数为 3 的奇数倍时不罚提前结束；停止仍按超出分钟赌博。"
+                : "on".equals(penaltyMode)
+                ? "开启：三次确认的减速惩罚保留；时长满后没有结束惩罚，提前结束接受惩罚。"
+                : "关闭：三次确认的减速惩罚保留；提前结束和停止都没有惩罚。";
+        modeHint.setText(j + "\n" + p);
+    }
+
+    /* ------------------------- 结束确认流程 ------------------------- */
+
+    private void startEndAttempt() {
+        if (!"run".equals(currentScreen) || endFlowActive || svc == null) return;
+        endFlowActive = true;
+        endAttempts++;
+        svc.markEndAttempt();
+        showEndStage(1, 5);
+    }
+
+    private void showEndStage(int stage, int left) {
+        endStage = stage;
+        endFlowActive = true;
+        endOverlay.setVisibility(View.VISIBLE);
+        endStep.setText("结束确认 " + stage + "/3");
+        endCount.setText(String.valueOf(left));
+        int attempts = Math.max(1, endAttempts);
+        int stop = svc != null ? svc.snapshot().stopLevel : aValue;
+        if (stage == 1) {
+            endTitle.setText("提前结束规则");
+            endBody.setText("提前结束惩罚 = ((剩余秒数 ÷ 30) + 停止强度) × 尝试次数 秒的停止强度。\n"
+                    + "每次确认都会让尝试次数 +1；5 秒内不确认就退出本次结束。");
+            endOk.setText("接受减速惩罚");
+        } else if (stage == 2) {
+            endTitle.setText("还要继续吗");
+            endBody.setText("当前尝试次数：" + attempts + "\n"
+                    + "规则同第一次：提前结束惩罚 = ((剩余秒数 ÷ 30) + 停止强度) × 尝试次数 秒的停止强度。\n"
+                    + "5 秒内不确认就退出本次结束。");
+            endOk.setText("接受减速惩罚");
+        } else {
+            int min = Math.max(1, (10 + stop) * attempts);
+            String p = "off".equals(penaltyMode) ? "当前模式：关闭，提前结束没有惩罚。"
+                    : "hell".equals(penaltyMode) ? "当前模式：地狱，结束后前 60 秒或超出分钟数为 3 的奇数倍时不罚。"
+                    : "当前模式：开启，确认后接受停止惩罚。";
+            endTitle.setText("最后确认");
+            endBody.setText("惩罚强度：" + stop + "\n"
+                    + "最短惩罚时长：" + fmtDuration(min * 1000L) + "（(10 + 停止强度) × 尝试次数）\n"
+                    + p + "\n5 秒内不确认则继续跑。");
+            endOk.setText("off".equals(penaltyMode) ? "直接结束" : "接受惩罚并结束");
+        }
+        startEndCountdown(left);
+    }
+
+    private void startEndCountdown(int left) {
+        if (endCountdown != null) h.removeCallbacks(endCountdown);
+        final int[] n = {left};
+        endCountdown = new Runnable() {
+            @Override public void run() {
+                n[0]--;
+                if (n[0] <= 0) { cancelEndFlow(); return; }
+                endCount.setText(String.valueOf(n[0]));
+                h.postDelayed(this, 1000);
+            }
+        };
+        h.postDelayed(endCountdown, 1000);
+    }
+
+    private void cancelEndFlow() {
+        if (endCountdown != null) h.removeCallbacks(endCountdown);
+        endCountdown = null;
+        endFlowActive = false;
+        endOverlay.setVisibility(View.GONE);
+        if (svc != null) svc.clearPenalty();
+        if (runNext != null) runNext.setText("");
+        toast("已取消结束，继续跑步");
+    }
+
+    private void confirmEnd() {
+        if (endCountdown != null) h.removeCallbacks(endCountdown);
+        endCountdown = null;
+        endOverlay.setVisibility(View.GONE);
+        if (endStage == 1 || endStage == 2) {
+            int secs = 2 + endAttempts;
+            int level = svc != null ? svc.snapshot().decelLevel : bValue;
+            if (svc != null) svc.applyPenalty(level, secs * 1000L, false);
+            startPenaltyCountdown("减速惩罚", secs, this::startNextWait);
+        } else {
+            startEarlyEnd();
+        }
+    }
+
+    private void startPenaltyCountdown(String label, int secs, Runnable after) {
+        final int[] n = {secs};
+        runNext.setText(label + " · " + secs + " 秒");
+        Runnable r = new Runnable() {
+            @Override public void run() {
+                n[0]--;
+                if (n[0] <= 0) { after.run(); return; }
+                runNext.setText(label + " · " + n[0] + " 秒");
+                h.postDelayed(this, 1000);
+            }
+        };
+        h.postDelayed(r, 1000);
+    }
+
+    private void startNextWait() {
+        if (svc != null) svc.clearPenalty();
+        int wait = 3 + new java.util.Random().nextInt(8);
+        final int[] n = {wait};
+        runNext.setText("下一次确认 · " + wait + " 秒");
+        Runnable r = new Runnable() {
+            @Override public void run() {
+                n[0]--;
+                if (n[0] <= 0) {
+                    endAttempts++;
+                    if (svc != null) svc.markEndAttempt();
+                    showEndStage(endStage + 1, 5);
+                    return;
+                }
+                runNext.setText("下一次确认 · " + n[0] + " 秒");
+                h.postDelayed(this, 1000);
+            }
+        };
+        h.postDelayed(r, 1000);
+    }
+
+    private void startEarlyEnd() {
+        if ("off".equals(penaltyMode)) { finishEnd(); return; }
+        int stop = svc != null ? svc.snapshot().stopLevel : aValue;
+        long secs;
+        if ("hell".equals(penaltyMode)) {
+            long ot = svc != null ? svc.snapshot().overtimeMs : 0;
+            int mins = (int) (ot / 60000);
+            if (ot < 60000 || mins % 3 == 0) { finishEnd(); return; }
+            secs = Math.max(1, Math.round((ot / 60000.0) * endAttempts * stop));
+        } else {
+            long left = svc != null ? svc.snapshot().leftMs : 0;
+            double rem = Math.max(left / 30000.0, 10);
+            secs = Math.max(1, Math.round((rem + stop) * endAttempts));
+        }
+        if (svc != null) svc.applyPenalty(stop, secs * 1000L, true);
+        startPenaltyCountdown("停止惩罚", (int) secs, this::finishEnd);
+    }
+
+    private void finishEnd() {
+        endFlowActive = false;
+        if (runNext != null) runNext.setText("");
+        if (svc != null) svc.finishNow("提前结束");
+    }
+
     private void doStart() {
         int ready = clamp(intOf(etReady, 8), 0, 60);
         int rest = clamp(intOf(etRest, 10), 3, 60);
@@ -923,6 +1204,8 @@ public class MainActivity extends Activity {
         i.putExtra(RunService.E_RLOW, rlow);
         i.putExtra(RunService.E_RHIGH, rhigh);
         i.putExtra(RunService.E_RATIO, ratio);
+        i.putExtra(RunService.E_JUDGE, judgeMode);
+        i.putExtra(RunService.E_PEN, penaltyMode);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
         logLocal("开始校准请求已发出");
     }
@@ -962,6 +1245,13 @@ public class MainActivity extends Activity {
         holdView.setVisibility("hold".equals(screen) ? View.VISIBLE : View.GONE);
         runView.setVisibility("run".equals(screen) ? View.VISIBLE : View.GONE);
         doneView.setVisibility("done".equals(screen) ? View.VISIBLE : View.GONE);
+        if (!"run".equals(screen)) {
+            endFlowActive = false;
+            if (endCountdown != null) { h.removeCallbacks(endCountdown); endCountdown = null; }
+            if (endOverlay != null) endOverlay.setVisibility(View.GONE);
+            if (runNext != null) runNext.setText("");
+        }
+        if ("done".equals(screen)) endAttempts = 0;
         boolean lock = "hold".equals(screen) || "run".equals(screen);
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(lock);
@@ -999,22 +1289,29 @@ public class MainActivity extends Activity {
             phaseText.setText(s.phase);
             modeText.setText(s.random ? "随机模式" : "GPS + 步频");
             if (s.timedOut) {
-                countText.setText("0:00");
-                stateText.setText("记录中");
+                stateText.setText(s.judgeMode == 1 ? "超时判定" : "记录中");
                 stateText.setTextColor(MUTED);
-                outText.setText("输出 0");
+                outText.setText(s.random ? "输出 —" : "输出 " + s.output);
             } else {
-                countText.setText("正式跑步".equals(s.phase) ? fmt(s.leftMs) : String.valueOf(s.leftMs / 1000));
                 stateText.setText(s.state);
                 stateText.setTextColor("减速".equals(s.state) ? SILVER : "停止".equals(s.state) ? GOLD : TEXT);
                 outText.setText(s.random ? "输出 —" : "输出 " + s.output);
             }
             speedText.setText(Double.isNaN(s.speed) ? "—" : String.format(Locale.US, "%.2f", s.speed));
             cadenceText.setText(Double.isNaN(s.cadence) ? "—" : String.format(Locale.US, "%.0f", s.cadence));
-            int p = s.totalMs > 0 ? (int) Math.round((1 - s.leftMs / (double) s.totalMs) * 100) : 0;
-            progressBar.setProgress(s.timedOut ? 100 : clamp(p, 0, 100));
+            // 跑步中不显示进度；超时后每分钟一条记满的进度
+            progressBar.setVisibility(s.timedOut ? View.VISIBLE : View.INVISIBLE);
+            progressBar.setProgress(s.timedOut
+                    ? (int) ((s.overtimeMs % 60000L) * 100 / 60000L)
+                    : 0);
+            if (!endFlowActive) {
+                if (s.penaltyLeftMs > 0) {
+                    runNext.setText(("停止".equals(s.state) ? "停止惩罚 · " : "减速惩罚 · ") + fmtDuration(s.penaltyLeftMs));
+                } else {
+                    runNext.setText("");
+                }
+            }
         } else if ("done".equals(screen)) {
-            doneDur.setText(fmtDuration(s.runMs));
             doneDist.setText(String.format(Locale.US, "%.2f km", s.distance / 1000));
             doneSpeed.setText(Double.isNaN(s.avgSpeed) ? "—" : String.format(Locale.US, "%.2f", s.avgSpeed));
             doneCad.setText(Double.isNaN(s.avgCad) ? "—" : String.format(Locale.US, "%.0f", s.avgCad));
