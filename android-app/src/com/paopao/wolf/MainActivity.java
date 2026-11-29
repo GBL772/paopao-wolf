@@ -1152,10 +1152,18 @@ public class MainActivity extends Activity {
         int stop = svc != null ? svc.snapshot().stopLevel : aValue;
         long secs;
         if ("hell".equals(penaltyMode)) {
+            boolean ended = svc != null && svc.snapshot().timedOut;
             long ot = svc != null ? svc.snapshot().overtimeMs : 0;
             int mins = (int) (ot / 60000);
-            if (ot < 60000 || (mins % 3 == 0 && mins % 2 == 1)) { finishEnd(); return; }
-            secs = Math.max(1, Math.round((ot / 60000.0) * endAttempts * stop));
+            if (!ended) {
+                long left = svc != null ? svc.snapshot().leftMs : 0;
+                double rem = Math.max(left / 30000.0, 10);
+                secs = Math.max(1, Math.round((rem + stop) * endAttempts));
+            } else if (ot < 60000 || (mins % 3 == 0 && mins % 2 == 1)) {
+                finishEnd(); return;
+            } else {
+                secs = Math.max(1, Math.round((ot / 60000.0) * endAttempts * stop));
+            }
         } else {
             long left = svc != null ? svc.snapshot().leftMs : 0;
             double rem = Math.max(left / 30000.0, 10);
