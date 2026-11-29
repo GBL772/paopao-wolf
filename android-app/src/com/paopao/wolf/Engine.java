@@ -89,6 +89,7 @@ public class Engine {
     private long penaltyUntil = 0;
     private boolean penaltyActive = false;
     private boolean penaltyStop = false;
+    private boolean penaltyFinish = false;
 
     private final List<TrackPoint> track = new ArrayList<>();
     public double distanceMeters = 0;
@@ -221,7 +222,13 @@ public class Engine {
         }
 
         if (penaltyActive) {
-            if (t >= penaltyUntil) { penaltyActive = false; sync(); }
+            if (t >= penaltyUntil) {
+                penaltyActive = false;
+                boolean hellEnd = penaltyFinish;
+                penaltyFinish = false;
+                sync();
+                if (hellEnd) finish("停止惩罚结束");
+            }
             return;
         }
         if (timedOut) {
@@ -274,6 +281,7 @@ public class Engine {
         if (phase == Phase.DONE || phase == Phase.IDLE) return;
         phase = Phase.DONE;
         penaltyActive = false;
+        penaltyFinish = false;
         endAttempts = 0;
         sync();
         listener.onFinish(reason);
@@ -330,12 +338,14 @@ public class Engine {
         penaltyUntil = now() + Math.max(0, ms);
         penaltyActive = ms > 0;
         penaltyStop = stopKind;
+        penaltyFinish = false;
         sync();
     }
 
     public void clearPenalty() {
         if (!penaltyActive) return;
         penaltyActive = false;
+        penaltyFinish = false;
         sync();
     }
 
@@ -352,6 +362,7 @@ public class Engine {
         penaltyUntil = now() + secs * 1000L;
         penaltyActive = true;
         penaltyStop = true;
+        penaltyFinish = true;
         log("地狱 · 超出 " + mins + " 分钟，停止惩罚 " + secs + " 秒", "out");
         sync();
     }
