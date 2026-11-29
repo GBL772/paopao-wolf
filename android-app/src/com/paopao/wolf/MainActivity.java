@@ -535,7 +535,7 @@ public class MainActivity extends Activity {
 
         addGroupTitle(settingsContent, "强度");
         capInput = numInput("60", 48);
-        settingsContent.addView(fieldRow("上限", capInput, "级"));
+        settingsContent.addView(fieldRow("上限", capInput, null));
 
         addGroupTitle(settingsContent, "波形");
         LinearLayout waveA = hrow();
@@ -1024,7 +1024,7 @@ public class MainActivity extends Activity {
                 ? "严格：训练时长结束后依旧判定停下和掉速。"
                 : "一般：训练时长结束后不再判定停下和掉速。";
         String p = "hell".equals(penaltyMode)
-                ? "地狱：提前结束在结束后前 60 秒、或超出分钟数为 3 的倍数时无惩罚；训练结束后停止另算：3 的奇数倍不罚，偶数 6/12 和其它照罚。"
+                ? "地狱：结束后前 60 秒、或超出分钟数为 3 的奇数倍时不罚直接结束；停止惩罚仍按超出分钟计算。"
                 : "on".equals(penaltyMode)
                 ? "开启：三次确认的减速惩罚保留；时长满后没有结束惩罚，提前结束接受惩罚。"
                 : "关闭：三次确认的减速惩罚保留；提前结束和停止都没有惩罚。";
@@ -1154,7 +1154,7 @@ public class MainActivity extends Activity {
         if ("hell".equals(penaltyMode)) {
             long ot = svc != null ? svc.snapshot().overtimeMs : 0;
             int mins = (int) (ot / 60000);
-            if (ot < 60000 || mins % 3 == 0) { finishEnd(); return; }
+            if (ot < 60000 || (mins % 3 == 0 && mins % 2 == 1)) { finishEnd(); return; }
             secs = Math.max(1, Math.round((ot / 60000.0) * endAttempts * stop));
         } else {
             long left = svc != null ? svc.snapshot().leftMs : 0;
