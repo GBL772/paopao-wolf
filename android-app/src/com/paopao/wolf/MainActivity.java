@@ -1057,13 +1057,13 @@ public class MainActivity extends Activity {
             endTitle.setText("提前结束规则");
             endBody.setText("提前结束惩罚 = ((剩余秒数 ÷ 30) + 停止强度) × 尝试次数 秒的停止强度。\n"
                     + "每次确认都会让尝试次数 +1；5 秒内不确认就退出本次结束。");
-            endOk.setText("接受减速惩罚");
+            endOk.setText("接受尝试惩罚");
         } else if (stage == 2) {
             endTitle.setText("还要继续吗");
             endBody.setText("当前尝试次数：" + attempts + "\n"
                     + "规则同第一次：提前结束惩罚 = ((剩余秒数 ÷ 30) + 停止强度) × 尝试次数 秒的停止强度。\n"
                     + "5 秒内不确认就退出本次结束。");
-            endOk.setText("接受减速惩罚");
+            endOk.setText("接受尝试惩罚");
         } else {
             int min = Math.max(1, (10 + stop) * attempts);
             String p = "off".equals(penaltyMode) ? "当前模式：关闭，提前结束没有惩罚。"
