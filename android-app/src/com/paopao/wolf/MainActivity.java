@@ -1110,7 +1110,7 @@ public class MainActivity extends Activity {
             int secs = 2 + endAttempts;
             int level = svc != null ? svc.snapshot().decelLevel : bValue;
             if (svc != null) svc.applyPenalty(level, secs * 1000L, false);
-            startPenaltyCountdown("减速惩罚", secs, this::startNextWait);
+            startPenaltyCountdown("尝试停止惩罚", secs, this::startNextWait);
         } else {
             startEarlyEnd();
         }
@@ -1321,7 +1321,7 @@ public class MainActivity extends Activity {
                     : 0);
             if (!endFlowActive) {
                 if (s.penaltyLeftMs > 0) {
-                    runNext.setText(("停止".equals(s.state) ? "停止惩罚 · " : "减速惩罚 · ") + fmtDuration(s.penaltyLeftMs));
+                    runNext.setText(("停止".equals(s.state) ? "停止惩罚 · " : "尝试停止惩罚 · ") + fmtDuration(s.penaltyLeftMs));
                 } else {
                     runNext.setText("");
                 }
