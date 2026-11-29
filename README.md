@@ -102,7 +102,7 @@ java -cp out-test EngineTest
 
 ## 已知限制
 
-- 只支持 Coyote 3.0（`47L121`）；V2（`47L120` / `D-LAB ESTIM`）协议不同，控不了
+- 只支持 Coyote 3.0（`47L121`）；V2（`47L120` / `D-LAB ESTIM`）暂不支持
 - 需要 Android 8.0+；国产 ROM 需要电池白名单
 - 结算轨迹需要 GPS 位置；室内 / 跑步机没有轨迹
 - 不同 ROM 的权限 / 电池策略可能仍需调整
@@ -135,6 +135,7 @@ java -cp out-test EngineTest
 
 ## 致谢
 
+- **创意来自豆包，感谢豆包带来的超级折磨**
 - DG-LAB 公开的蓝牙协议和官方波形
 - Android SDK
 - Material Icons（`directions_run`）
