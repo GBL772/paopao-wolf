@@ -107,13 +107,11 @@ java -cp out-test EngineTest
 - 结算轨迹需要 GPS 位置；室内 / 跑步机没有轨迹
 - 不同 ROM 的权限 / 电池策略可能仍需调整
 - 语音依赖系统 TTS；没有 TTS 或静音时只有震动
-- 图标中的跑步姿态参考 Material Icons，见 [THIRD_PARTY.md](THIRD_PARTY.md)
 
 ## 许可
 
 - **源代码：MIT** — 见 [LICENSE](LICENSE)
 - **官方 16 条波形：非商业**，不在 MIT 授权范围内 — 见 [THIRD_PARTY.md](THIRD_PARTY.md)
-- **图标**：跑步姿态参考 Material Icons（Apache 2.0）— 见 [THIRD_PARTY.md](THIRD_PARTY.md)
 - 商用：替换官方波形，或联系 DG-LAB 取得授权
 
 ## 商标
@@ -138,7 +136,6 @@ java -cp out-test EngineTest
 - **创意来自豆包，感谢豆包带来的超级折磨**
 - DG-LAB 公开的蓝牙协议和官方波形
 - Android SDK
-- Material Icons（`directions_run`）
 
 ## 免责声明
 
